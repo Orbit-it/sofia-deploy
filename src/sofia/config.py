@@ -28,6 +28,8 @@ class DeployConfig:
     build_command: str = "npm ci || npm install"
     start_command: str = "npm start"
     static_root: str = "dist"
+    # Dossier réellement servi par nginx (ex: /var/www/myapp). Rempli en mode static.
+    nginx_root: Path | None = None
     enable_ssl: bool = True
     skip_build: bool = False
     app_user: str = ""
@@ -88,7 +90,18 @@ class DeployConfig:
 
     @property
     def static_path(self) -> Path:
-        return (self.app_dir / self.static_root).resolve()
+        assert self.app_dir is not None
+        root = Path(self.static_root)
+        if root.is_absolute():
+            return root
+        return (self.app_dir / root).resolve()
+
+    @property
+    def public_web_root(self) -> Path:
+        """Racine nginx : /var/www/<app> en static, sinon static_path."""
+        if self.nginx_root is not None:
+            return Path(self.nginx_root)
+        return self.static_path
 
     @property
     def config_local(self) -> Path:
@@ -105,3 +118,9 @@ class DeployConfig:
             raise ValueError("serve_mode doit être 'node' ou 'static'")
         if self.serve_mode == "node" and not self.start_command:
             raise ValueError("start_command obligatoire en mode node")
+        if not self.app_user:
+            raise ValueError("app_user obligatoire")
+        try:
+            pwd.getpwnam(self.app_user)
+        except KeyError as exc:
+            raise ValueError(f"utilisateur système inconnu : {self.app_user}") from exc

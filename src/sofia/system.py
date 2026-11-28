@@ -68,27 +68,34 @@ def run(
             args = cmd
             shell = False
     console.log("$ " + display)
-    return subprocess.run(
-        args,
-        shell=shell,
-        check=check,
-        text=True,
-        capture_output=capture,
-        env={**os.environ, **(env or {})},
-    )
+    try:
+        return subprocess.run(
+            args,
+            shell=shell,
+            check=check,
+            text=True,
+            capture_output=capture,
+            env={**os.environ, **(env or {})},
+        )
+    except subprocess.CalledProcessError as exc:
+        # Remonter stdout/stderr pour le diagnostic
+        details = []
+        if exc.stdout:
+            details.append(exc.stdout.strip())
+        if exc.stderr:
+            details.append(exc.stderr.strip())
+        if details:
+            console.error("\n".join(details)[-2000:])
+        raise
 
 
 def pkg_update(host: HostOS) -> None:
-    # Éviter `dnf makecache` complet (souvent long / silencieux sur Amazon Linux)
+    # Pas de makecache complet (souvent long / silencieux sur Amazon Linux)
     if host.pkg == "apt":
         console.log("apt-get update…")
         run(["apt-get", "update", "-y"], check=False)
-    elif host.pkg == "dnf":
-        console.log("dnf check (rapide)…")
-        run(["dnf", "-y", "check"], check=False)
     else:
-        console.log("yum check…")
-        run(["yum", "-y", "check"], check=False)
+        console.log("Skip cache refresh (install direct)…")
 
 
 def pkg_install(host: HostOS, *packages: str, check: bool = True) -> bool:
@@ -96,7 +103,11 @@ def pkg_install(host: HostOS, *packages: str, check: bool = True) -> bool:
         return True
     try:
         if host.pkg == "apt":
-            run(["apt-get", "install", "-y", *packages], env={"DEBIAN_FRONTEND": "noninteractive"}, check=check)
+            run(
+                ["apt-get", "install", "-y", *packages],
+                env={"DEBIAN_FRONTEND": "noninteractive"},
+                check=check,
+            )
         elif host.pkg == "dnf":
             run(["dnf", "install", "-y", "--allowerasing", *packages], check=check)
         else:

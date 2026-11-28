@@ -81,21 +81,24 @@ def detect_project(project_root: Path) -> ProjectHints:
         framework = "angular"
         build = f"{install} && npx ng build --configuration production"
         # Angular with custom Node server (BrainUp-style) vs pure static
-        if has_server_file or (start_script and "node" in str(start_script)):
+        # Ne pas prendre "ng serve" (script start de dev) comme commande prod
+        prod_start = scripts.get("server") or scripts.get("prod") or ""
+        if has_server_file or ("node " in str(prod_start)):
             serve_mode = "node"
-            start = start_script or "node server/server.js"
-            # Prefer explicit file if scripts unclear
+            start = "node server/server.js"
             for p in server_candidates:
                 if p.exists():
                     start = f"node {p.relative_to(app_dir)}"
                     break
+            if prod_start.startswith("node "):
+                start = prod_start
             static_root = ""
         else:
             serve_mode = "static"
             start = ""
-            # Angular 17+ application builder → dist/<name>/browser
-            dist = app_dir / "dist"
+            # Angular 17+ → dist/<name>/browser (ré-évalué après build)
             static_root = "dist"
+            dist = app_dir / "dist"
             if dist.is_dir():
                 browsers = list(dist.glob("*/browser"))
                 if browsers:

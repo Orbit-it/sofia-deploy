@@ -11,24 +11,34 @@ from .templates_util import write_rendered
 
 
 def _start_exec(cfg: DeployConfig) -> str:
-    """Build ExecStart line. Prefer absolute node when command starts with node."""
+    """Build ExecStart line for systemd (no shell unless needed)."""
+    if not cfg.node_bin:
+        console.die("node_bin non défini — installation Node incomplète")
+
     cmd = cfg.start_command.strip()
     if cmd.startswith("node "):
         script = cmd[5:].strip()
-        return f"{cfg.node_bin} {script}"
+        # systemd: ExecStart=/path/node script.js [args...]
+        parts = [cfg.node_bin, *shlex.split(script)]
+        return " ".join(shlex.quote(p) if " " in p else p for p in parts)
     if cmd in {"npm start", "npm run start"}:
         npm = str(Path(cfg.node_bin).parent / "npm")
         if not Path(npm).exists():
-            npm = "npm"
+            npm = shutil_which_npm()
         return f"{npm} start"
-    # Generic: run via bash -lc so npm/pnpm/yarn work
+    # Commandes complexes (pnpm, yarn, &&, etc.)
     return f"/bin/bash -lc {shlex.quote(cmd)}"
+
+
+def shutil_which_npm() -> str:
+    import shutil
+
+    return shutil.which("npm") or "npm"
 
 
 def install_systemd(cfg: DeployConfig) -> None:
     if cfg.serve_mode != "node":
         console.log("Mode static — pas de service systemd applicatif")
-        # Disable previous service if any
         return
 
     console.log(f"Installation du service systemd {cfg.service_name}…")
@@ -49,4 +59,12 @@ def install_systemd(cfg: DeployConfig) -> None:
     run(["systemctl", "enable", cfg.service_name])
     run(["systemctl", "restart", cfg.service_name])
     time.sleep(1)
-    run(["systemctl", "--no-pager", "--full", "status", cfg.service_name], check=False)
+    status = run(
+        ["systemctl", "--no-pager", "--full", "status", cfg.service_name],
+        check=False,
+    )
+    if status.returncode != 0:
+        console.warn(
+            f"Service {cfg.service_name} pas encore healthy — "
+            f"journalctl -u {cfg.service_name} -n 50"
+        )

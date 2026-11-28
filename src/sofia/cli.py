@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import subprocess
 from pathlib import Path
 
 from . import console
@@ -181,8 +182,13 @@ def main(argv: list[str] | None = None) -> int:
     except KeyboardInterrupt:
         console.warn("Interrompu.")
         return 130
+    except subprocess.CalledProcessError as exc:
+        console.error(f"Commande échouée (code {exc.returncode}): {exc.cmd}")
+        if exc.stderr:
+            console.error(str(exc.stderr)[-1500:])
+        return 1
     except Exception as exc:  # noqa: BLE001
-        console.error(str(exc))
+        console.error(f"{type(exc).__name__}: {exc}")
         return 1
     return 0
 

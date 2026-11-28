@@ -28,17 +28,21 @@ def enable_nginx_site(cfg: DeployConfig, conf: Path) -> None:
         default = sites_enabled / "default"
         if default.exists() or default.is_symlink():
             default.unlink()
+
     default_conf = Path("/etc/nginx/conf.d/default.conf")
+    disabled = Path("/etc/nginx/conf.d/default.conf.disabled")
     if default_conf.exists():
-        default_conf.rename(default_conf.with_suffix(".conf.disabled"))
+        if disabled.exists():
+            disabled.unlink()
+        default_conf.rename(disabled)
 
 
 def _mapping(cfg: DeployConfig) -> dict[str, str]:
     return {
         "DOMAIN": cfg.domain,
-        "WWW_DOMAIN": cfg.www_domain,
+        "WWW_DOMAIN": cfg.www_domain or cfg.domain,
         "PORT": str(cfg.port),
-        "STATIC_ROOT": str(cfg.static_path),
+        "STATIC_ROOT": str(cfg.public_web_root),
     }
 
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sofia-deploy"
-version = "1.0.1"
+version = "1.0.2"
 description = "Sofia — interactive Linux deployer for Angular / React / Vite / Node apps (nginx + SSL + systemd)"
 readme = "README.md"
 requires-python = ">=3.9"

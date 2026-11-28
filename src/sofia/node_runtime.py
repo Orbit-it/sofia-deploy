@@ -52,10 +52,19 @@ def install_node_from_tarball(cfg: DeployConfig) -> str:
     return "/usr/local/bin/node"
 
 
+def _resolve_node_bin() -> str:
+    if Path("/usr/local/bin/node").exists():
+        return "/usr/local/bin/node"
+    found = shutil.which("node")
+    if not found:
+        console.die("Node.js introuvable dans le PATH")
+    return found
+
+
 def ensure_node(cfg: DeployConfig, host: HostOS) -> str:
     if node_ok():
         console.log(f"Node.js déjà installé : {run(['node', '-v'], capture=True).stdout.strip()}")
-        return "/usr/local/bin/node" if Path("/usr/local/bin/node").exists() else shutil.which("node")  # type: ignore[return-value]
+        return _resolve_node_bin()
 
     if _node_major() is not None:
         console.warn(f"Node.js trop ancien — mise à jour vers {cfg.node_version}")
@@ -79,4 +88,4 @@ def ensure_node(cfg: DeployConfig, host: HostOS) -> str:
 
     if not node_ok():
         console.die("Échec installation Node.js (>= 18 requis)")
-    return "/usr/local/bin/node" if Path("/usr/local/bin/node").exists() else shutil.which("node")  # type: ignore[return-value]
+    return _resolve_node_bin()
